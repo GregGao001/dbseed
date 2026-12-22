@@ -65,8 +65,19 @@ def create_tables(conn: sqlite3.Connection, schema: Schema) -> None:
         conn.execute(f'CREATE TABLE "{name}" ({", ".join(definitions)})')
 
 
+_OPEN_CONNECTIONS: list[sqlite3.Connection] = []
+
+
+@pytest.fixture(autouse=True)
+def _close_connections():
+    yield
+    while _OPEN_CONNECTIONS:
+        _OPEN_CONNECTIONS.pop().close()
+
+
 def load_into_sqlite(schema: Schema, sql: str) -> sqlite3.Connection:
     conn = sqlite3.connect(":memory:")
+    _OPEN_CONNECTIONS.append(conn)
     conn.execute("PRAGMA foreign_keys = ON")
     create_tables(conn, schema)
     conn.executescript(sql)
