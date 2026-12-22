@@ -51,7 +51,7 @@ def test_parse_minimal_schema():
     assert id_col.primary_key is True
     assert id_col.nullable is False
     assert id_col.min == 1 and id_col.max == 1000
-    assert id_col.is_unique is True
+    assert [column.name for column in users.unique_columns] == ["email"]
 
     email = users.column("email")
     assert email.type == "varchar"
@@ -59,7 +59,6 @@ def test_parse_minimal_schema():
     assert email.unique is True
     assert email.not_null is True
     assert email.nullable is False
-    assert email.is_unique is True
 
 
 def test_column_defaults_and_nullability():

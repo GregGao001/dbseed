@@ -103,11 +103,6 @@ class Column:
         """Primary key columns and ``not_null`` columns can never be NULL."""
         return not (self.primary_key or self.not_null)
 
-    @property
-    def is_unique(self) -> bool:
-        """True for single-column unique constraints (and single-column PK)."""
-        return self.primary_key or self.unique
-
 
 @dataclass(frozen=True)
 class Table:
@@ -130,8 +125,12 @@ class Table:
 
     @property
     def unique_columns(self) -> tuple[Column, ...]:
-        """Columns whose values must be unique on their own (nullable excluded later)."""
-        return tuple(column for column in self.columns if column.unique and not column.primary_key)
+        """Columns that declare their own ``unique`` constraint.
+
+        The primary key is checked separately, because a composite key is
+        unique as a tuple but its individual columns are not.
+        """
+        return tuple(column for column in self.columns if column.unique)
 
     def column_index(self, name: str) -> int:
         return self.column_names.index(name)
