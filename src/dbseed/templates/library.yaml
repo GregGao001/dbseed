@@ -1,0 +1,60 @@
+# Starter schema for dbseed: a small library management system.
+# Run `dbseed validate schema.yaml` to check it, then
+# `dbseed generate schema.yaml -o seed.sql` to create test data.
+version: 1
+seed: 2024
+
+tables:
+  categories:
+    rows: 5
+    columns:
+      id: {type: integer, primary_key: true, auto_increment: true}
+      name: {type: varchar, length: 20, unique: true, not_null: true}
+      parent_id: # self reference; the first row has no parent
+        type: integer
+        nullable: true
+        foreign_key: {table: categories, column: id}
+
+  books:
+    rows: 30
+    columns:
+      id: {type: integer, primary_key: true, auto_increment: true}
+      barcode: {type: varchar, length: 13, unique: true, not_null: true}
+      title: {type: varchar, length: 40, not_null: true}
+      category_id:
+        type: integer
+        not_null: true
+        foreign_key: {table: categories, column: id}
+      price: {type: decimal, min: 15, max: 180, precision: 2, not_null: true}
+      published_on: {type: date, min: 2010-01-01, max: 2025-12-31, nullable: true}
+      status: {type: enum, values: [available, borrowed, reserved, lost], not_null: true}
+
+  members:
+    rows: 20
+    columns:
+      id: {type: integer, primary_key: true, auto_increment: true}
+      card_no: {type: varchar, length: 10, unique: true, not_null: true}
+      full_name: {type: varchar, length: 16, not_null: true}
+      contact: {type: varchar, length: 24, unique: true, nullable: true}
+      joined_at:
+        type: datetime
+        min: 2022-01-01 00:00:00
+        max: 2026-12-31 23:59:59
+        not_null: true
+      active: {type: boolean, not_null: true}
+
+  loans:
+    rows: 60
+    columns:
+      id: {type: integer, primary_key: true, auto_increment: true}
+      book_id:
+        type: integer
+        not_null: true
+        foreign_key: {table: books, column: id}
+      member_id:
+        type: integer
+        not_null: true
+        foreign_key: {table: members, column: id}
+      borrowed_on: {type: date, min: 2024-01-01, max: 2024-12-31, not_null: true}
+      returned_on: {type: date, min: 2024-01-02, max: 2025-01-31, nullable: true}
+      fine: {type: decimal, min: 0, max: 50, precision: 2, nullable: true}
