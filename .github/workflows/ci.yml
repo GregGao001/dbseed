@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint and test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint with ruff
+        run: uv run ruff check .
+
+      - name: Check formatting with ruff
+        run: uv run ruff format --check .
+
+      - name: Run tests with coverage
+        run: uv run pytest --cov=dbseed --cov-report=term-missing
+
+  build:
+    name: Build and smoke-test distributions
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Build wheel and sdist
+        run: uv build
+
+      - name: Check wheel contents
+        run: |
+          uv run python - <<'PY'
+          import glob
+          import zipfile
+
+          wheel = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(wheel).namelist()
+          assert any(name.endswith("dbseed/templates/library.yaml") for name in names), names
+          print(wheel, "contains", len(names), "files")
+          PY
+
+      - name: Smoke-test the built wheel in a clean environment
+        run: |
+          uv venv /tmp/smoke --python 3.13
+          uv pip install --python /tmp/smoke/bin/python dist/*.whl
+          /tmp/smoke/bin/dbseed --version
+          /tmp/smoke/bin/dbseed init /tmp/smoke-demo
+          /tmp/smoke/bin/dbseed validate /tmp/smoke-demo/schema.yaml
+          /tmp/smoke/bin/dbseed generate /tmp/smoke-demo/schema.yaml -o /tmp/smoke-demo/seed.sql
+          wc -l /tmp/smoke-demo/seed.sql
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbseed-dist
+          path: dist/*
+          if-no-files-found: error
