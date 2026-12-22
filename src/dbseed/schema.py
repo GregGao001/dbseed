@@ -8,6 +8,7 @@ validation are combined in :func:`load_schema` / :func:`parse_schema`: a
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -17,6 +18,19 @@ from typing import Any
 import yaml
 
 from dbseed.errors import SchemaError
+
+_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def is_valid_identifier(name: object) -> bool:
+    """Return True when ``name`` is a plain SQL identifier.
+
+    Table and column names are limited to ``[A-Za-z_][A-Za-z0-9_]*``.  This
+    keeps generated SQL and CSV file names predictable and rules out path
+    tricks such as ``../users``.
+    """
+    return isinstance(name, str) and bool(_IDENTIFIER_RE.match(name))
+
 
 TYPE_ALIASES = {
     "int": "integer",
@@ -248,8 +262,11 @@ class _Parser:
     # -- columns -----------------------------------------------------------
     def parse_column(self, table: str, name: Any, spec: Any, pk_names: list[str]) -> Column | None:
         ctx = f"table '{table}', column '{name}'"
-        if not isinstance(name, str) or not name.strip():
-            self.fail(f"table '{table}': column names must be non-empty strings, got {name!r}")
+        if not is_valid_identifier(name):
+            self.fail(
+                f"table '{table}': column names must be identifiers "
+                f"(letters, digits, underscore), got {name!r}"
+            )
             return None
         if spec is None:
             spec = {}
@@ -419,8 +436,10 @@ class _Parser:
 
     # -- tables ------------------------------------------------------------
     def parse_table(self, name: Any, spec: Any) -> Table | None:
-        if not isinstance(name, str) or not name.strip():
-            self.fail(f"table names must be non-empty strings, got {name!r}")
+        if not is_valid_identifier(name):
+            self.fail(
+                f"table names must be identifiers (letters, digits, underscore), got {name!r}"
+            )
             return None
         ctx = f"table '{name}'"
         if not isinstance(spec, Mapping):

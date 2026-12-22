@@ -318,10 +318,26 @@ def test_table_errors(table_spec, fragment):
     assert fragment in str(excinfo.value)
 
 
-@pytest.mark.parametrize("table_name", ["", 123])
+@pytest.mark.parametrize("table_name", ["", 123, "1users", "bad name", "../users", "user-table"])
 def test_invalid_table_name(table_name):
     doc = {"tables": {table_name: {"columns": {"id": {"type": "int", "primary_key": True}}}}}
-    with pytest.raises(SchemaError, match="table names must be non-empty strings"):
+    with pytest.raises(SchemaError, match="table names must be identifiers"):
+        parse_schema(doc)
+
+
+@pytest.mark.parametrize("column_name", ["", "1st", "first name", "a-b", "名字"])
+def test_invalid_column_name(column_name):
+    doc = {
+        "tables": {
+            "t": {
+                "columns": {
+                    "id": {"type": "int", "primary_key": True},
+                    column_name: {"type": "text"},
+                }
+            }
+        }
+    }
+    with pytest.raises(SchemaError, match="column names must be identifiers"):
         parse_schema(doc)
 
 
